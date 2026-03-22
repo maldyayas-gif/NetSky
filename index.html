@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Pulse Radar</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-top: #071521;
+            --bg-bottom: #01040a;
+            --panel: rgba(7, 17, 30, 0.76);
+            --panel-soft: rgba(12, 24, 40, 0.46);
+            --border: rgba(147, 211, 255, 0.16);
+            --text: #e8f1fb;
+            --muted: #86a2b9;
+            --cyan: #8fd7ff;
+            --teal: #6ff0d2;
+            --warn: #ffd280;
+            --alert: #ff816d;
+            --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            min-height: 100%;
+            overflow: hidden;
+            font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at top center, rgba(85, 166, 255, 0.16), transparent 35%),
+                radial-gradient(circle at 20% 20%, rgba(82, 255, 210, 0.1), transparent 22%),
+                linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+            color: var(--text);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(143, 215, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(143, 215, 255, 0.05) 1px, transparent 1px);
+            background-size: 64px 64px;
+            mask-image: radial-gradient(circle at center, black 40%, transparent 88%);
+            pointer-events: none;
+            opacity: 0.45;
+        }
+
+        button {
+            font: inherit;
+        }
+
+        h1,
+        h2,
+        h3,
+        p {
+            margin: 0;
+        }
+
+        .app {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .panel {
+            position: absolute;
+            z-index: 20;
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            background: var(--panel);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        .left-panel {
+            top: 18px;
+            left: 18px;
+            width: min(340px, calc(100vw - 36px));
+            padding: 20px;
+        }
+
+        .right-panel {
+            top: 18px;
+            right: 18px;
+            width: min(360px, calc(100vw - 36px));
+            padding: 20px;
+        }
+
+        .bottom-dock {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            transform: translateX(-50%);
+            z-index: 20;
+            width: min(980px, calc(100vw - 420px));
+            min-height: 138px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            background: rgba(6, 16, 28, 0.76);
+            backdrop-filter: blur(16px);
+            box-shadow: var(--shadow);
+        }
+
+        #scene-shell {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        #canvas-wrap {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+
+        #canvas-wrap canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #labels {
+            position: absolute;
+            inset: 0;
+            z-index: 8;
+            pointer-events: none;
+        }
+
+        .scene-hud {
+            position: absolute;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 18;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(7, 18, 30, 0.68);
+            backdrop-filter: blur(14px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(143, 215, 255, 0.08);
+            color: var(--text);
+            font-size: 0.8rem;
+        }
+
+        .badge::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 0 6px rgba(143, 215, 255, 0.12);
+        }
+
+        .badge.warn::before {
+            background: var(--warn);
+            box-shadow: 0 0 0 6px rgba(255, 210, 128, 0.14);
+        }
+
+        .badge.alert::before {
+            background: var(--alert);
+            box-shadow: 0 0 0 6px rgba(255, 129, 109, 0.14);
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--cyan);
+            font-size: 0.74rem;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow::before {
+            content: "";
+            width: 26px;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(143, 215, 255, 0), rgba(143, 215, 255, 0.8));
+        }
+
+        .title {
+            margin-top: 12px;
+            font-size: clamp(1.8rem, 2vw, 2.25rem);
+            line-height: 1.05;
+        }
+
+        .subtitle {
+            margin-top: 10px;
+            color: var(--muted);
+            line-height: 1.55;
+            font-size: 0.95rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .stat-card,
+        .control-block,
+        .info-block,
+        .feed-block {
+            padding: 16px;
+            border: 1px solid rgba(143, 215, 255, 0.12);
+            border-radius: 20px;
+            background: var(--panel-soft);
+        }
+
+        .stat-value {
+            display: block;
+            margin-top: 6px;
+            font-size: 1.55rem;
+            font-weight: 700;
+        }
+
+        .stat-label,
+        .control-title,
+        .block-title {
+            color: var(--muted);
+            font-size: 0.78rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .control-block,
+        .info-block,
+        .feed-block {
+            margin-top: 18px;
+        }
+
+        .control-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .action-btn {
+            padding: 10px 14px;
+            border: 1px solid rgba(143, 215, 255, 0.2);
+            border-radius: 999px;
+            background: rgba(143, 215, 255, 0.08);
+            color: var(--text);
+            cursor: pointer;
+        }
+
+        .mobile-scene-controls {
+            display: none;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .action-btn.is-on,
+        .action-btn:hover {
+            background: rgba(143, 215, 255, 0.18);
+            border-color: rgba(143, 215, 255, 0.42);
+        }
+
+        .help-text {
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 0.85rem;
+            line-height: 1.55;
+        }
+
+        .access-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .access-item {
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text);
+            font-size: 0.86rem;
+            word-break: break-all;
+        }
+
+        .access-item small {
+            display: block;
+            margin-top: 6px;
+            color: var(--muted);
+        }
+
+        .legend {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: var(--muted);
+            font-size: 0.86rem;
+        }
+
+        .legend-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+        }
+
+        .legend-pill::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--cyan);
+        }
+
+        .legend-pill.alert::before {
+            background: var(--alert);
+        }
+
+        .detail-name {
+            margin-top: 12px;
+            font-size: 1.35rem;
+            line-height: 1.2;
+        }
+
+        .detail-subline {
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .detail-item,
+        .insight,
+        .feed-item,
+        .roster-card,
+        .empty-state {
+            padding: 12px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .detail-item strong,
+        .feed-item strong {
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .detail-item strong {
+            font-size: 0.76rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .detail-item span {
+            display: block;
+            word-break: break-word;
+        }
+
+        .editor-form {
+            display: grid;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .editor-form label {
+            display: grid;
+            gap: 6px;
+            font-size: 0.84rem;
+            color: var(--muted);
+        }
+
+        .editor-form input {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid rgba(143, 215, 255, 0.14);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            outline: none;
+        }
+
+        .editor-form input:focus {
+            border-color: rgba(143, 215, 255, 0.4);
+        }
+
+        .save-status {
+            min-height: 18px;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .insight-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .insight,
+        .feed-item span {
+            color: var(--muted);
+            line-height: 1.5;
+            font-size: 0.88rem;
+        }
+
+        .feed-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+            max-height: 220px;
+            overflow: auto;
+            padding-right: 4px;
+        }
+
+        .feed-item small {
+            display: block;
+            margin-top: 8px;
+            color: rgba(232, 241, 251, 0.46);
+        }
+
+        .device-roster {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+
+        .roster-card {
+            min-width: 220px;
+            border: 1px solid rgba(143, 215, 255, 0.12);
+            cursor: pointer;
+        }
+
+        .roster-card.is-active,
+        .roster-card:hover {
+            border-color: rgba(143, 215, 255, 0.42);
+            background: rgba(143, 215, 255, 0.08);
+        }
+
+        .roster-card.is-alert {
+            border-color: rgba(255, 129, 109, 0.28);
+        }
+
+        .roster-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .roster-title {
+            font-weight: 700;
+        }
+
+        .roster-meta {
+            margin-top: 10px;
+            color: var(--muted);
+            font-size: 0.84rem;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        .planet-label {
+            position: absolute;
+            top: 0;
+            left: 0;
+            min-width: 180px;
+            padding: 10px 12px;
+            border: 1px solid rgba(143, 215, 255, 0.22);
+            border-radius: 14px;
+            background: rgba(7, 18, 31, 0.82);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+            backdrop-filter: blur(8px);
+            transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+
+        .planet-label.is-alert {
+            border-color: rgba(255, 129, 109, 0.4);
+        }
+
+        .planet-label.is-selected {
+            border-color: rgba(111, 240, 210, 0.7);
+            box-shadow: 0 16px 40px rgba(111, 240, 210, 0.12);
+        }
+
+        .planet-label .title {
+            font-size: 0.88rem;
+            margin: 0 0 5px;
+        }
+
+        .planet-label .meta {
+            color: var(--muted);
+            font-size: 0.76rem;
+            line-height: 1.45;
+            white-space: pre-line;
+        }
+
+        .radar-rings {
+            position: absolute;
+            inset: 50% auto auto 50%;
+            width: min(52vw, 620px);
+            aspect-ratio: 1;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            opacity: 0.34;
+        }
+
+        .radar-rings span {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 1px solid rgba(143, 215, 255, 0.12);
+            animation: pulse 6s infinite ease-out;
+        }
+
+        .radar-rings span:nth-child(2) {
+            inset: 11%;
+            animation-delay: 1.4s;
+        }
+
+        .radar-rings span:nth-child(3) {
+            inset: 22%;
+            animation-delay: 2.8s;
+        }
+
+        .radar-rings span:nth-child(4) {
+            inset: 33%;
+            animation-delay: 4.2s;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 0.2;
+                transform: scale(0.985);
+            }
+
+            50% {
+                opacity: 0.55;
+            }
+
+            100% {
+                opacity: 0.16;
+                transform: scale(1.015);
+            }
+        }
+
+        @media (max-width: 920px) {
+            html,
+            body {
+                height: auto;
+                overflow-x: hidden;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .app {
+                width: 100%;
+                min-height: 100vh;
+                height: auto;
+                overflow: visible;
+                padding: 14px;
+            }
+
+            #scene-shell {
+                position: relative;
+                height: 54vh;
+                min-height: 420px;
+                border: 1px solid var(--border);
+                border-radius: 24px;
+                background: rgba(6, 16, 28, 0.52);
+                overflow: hidden;
+            }
+
+            #canvas-wrap,
+            #canvas-wrap canvas {
+                touch-action: pan-y;
+            }
+
+            .scene-hud {
+                top: 14px;
+                width: calc(100% - 28px);
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .left-panel,
+            .right-panel,
+            .bottom-dock {
+                position: relative;
+                top: auto;
+                right: auto;
+                left: auto;
+                bottom: auto;
+                width: 100%;
+                transform: none;
+                margin-top: 14px;
+            }
+
+            .mobile-scene-controls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <div id="scene-shell">
+            <div id="canvas-wrap"></div>
+            <div class="radar-rings"><span></span><span></span><span></span><span></span></div>
+            <div class="scene-hud">
+                <span id="transport-badge" class="badge">Booting</span>
+                <span id="selection-badge" class="badge warn">No target selected</span>
+                <span id="last-scan-badge" class="badge">Awaiting scan</span>
+            </div>
+            <div id="labels"></div>
+        </div>
+
+        <aside class="panel left-panel">
+            <span class="eyebrow">Solar Dashboard</span>
+            <h1 class="title">Network Pulse Radar</h1>
+            <p id="status-text" class="subtitle">Initializing the orbital scanner and waiting for the first signal
+                burst.</p>
+
+            <div class="stats-grid">
+                <div class="stat-card"><span class="stat-label">Total Devices</span><span id="stat-total"
+                        class="stat-value">0</span></div>
+                <div class="stat-card"><span class="stat-label">Unknown Signals</span><span id="stat-unknown"
+                        class="stat-value">0</span></div>
+                <div class="stat-card"><span class="stat-label">Known Devices</span><span id="stat-known"
+                        class="stat-value">0</span></div>
+                <div class="stat-card"><span class="stat-label">Selection</span><span id="stat-selected"
+                        class="stat-value">None</span></div>
+            </div>
+
+            <div class="control-block">
+                <div class="control-title">Command Deck</div>
+                <div class="control-row">
+                    <button id="reset-view" class="action-btn" type="button">Reset View</button>
+                    <button id="toggle-orbit" class="action-btn is-on" type="button">Auto Orbit</button>
+                    <button id="toggle-motion" class="action-btn is-on" type="button">Motion On</button>
+                </div>
+                <div class="mobile-scene-controls">
+                    <button id="nudge-left" class="action-btn" type="button">Left</button>
+                    <button id="nudge-right" class="action-btn" type="button">Right</button>
+                    <button id="nudge-up" class="action-btn" type="button">Up</button>
+                    <button id="nudge-down" class="action-btn" type="button">Down</button>
+                    <button id="zoom-in" class="action-btn" type="button">Zoom In</button>
+                    <button id="zoom-out" class="action-btn" type="button">Zoom Out</button>
+                </div>
+                <p class="help-text">On desktop you can drag and use the wheel. On phones, scroll the page normally,
+                    tap any planet or card to inspect it, and use the scene buttons for movement and zoom.</p>
+            </div>
+
+            <div class="info-block">
+                <div class="block-title">Legend</div>
+                <div class="legend">
+                    <div class="legend-item"><span class="legend-pill">Known Device</span><span>Trusted and recognized
+                            on the network.</span></div>
+                    <div class="legend-item"><span class="legend-pill alert">Unknown Signal</span><span>Unidentified
+                            device requiring attention.</span></div>
+                </div>
+            </div>
+
+            <div class="info-block">
+                <div class="block-title">Phone Access</div>
+                <p class="help-text">Open one of these local links on your phone while both devices are connected to the
+                    same Wi-Fi.</p>
+                <div id="access-list" class="access-list">
+                    <div class="access-item">Loading local access links...</div>
+                </div>
+            </div>
+        </aside>
+
+        <aside class="panel right-panel">
+            <span class="eyebrow">Target Feed</span>
+            <h2 id="detail-name" class="detail-name">No planet selected</h2>
+            <p id="detail-subline" class="detail-subline">Pick a device from the scene or the roster to inspect its
+                telemetry.</p>
+
+            <div id="detail-grid" class="detail-grid">
+                <div class="detail-item"><strong>Planet</strong><span>Waiting</span></div>
+                <div class="detail-item"><strong>Trust Level</strong><span>Unknown</span></div>
+                <div class="detail-item"><strong>IP Address</strong><span>--</span></div>
+                <div class="detail-item"><strong>MAC Address</strong><span>--</span></div>
+            </div>
+
+            <div class="feed-block">
+                <div class="block-title">Rename Device</div>
+                <form id="device-editor" class="editor-form">
+                    <label>
+                        Friendly Name
+                        <input id="nickname-input" type="text" placeholder="مثال: الراوتر أو Redmi 9">
+                    </label>
+                    <label>
+                        Description
+                        <input id="details-input" type="text" placeholder="مثال: راوتر المنزل أو موبايل Redmi 9">
+                    </label>
+                    <div class="control-row">
+                        <button id="save-device" class="action-btn" type="submit">Save Name</button>
+                    </div>
+                    <div id="save-status" class="save-status"></div>
+                </form>
+            </div>
+
+            <div class="feed-block">
+                <div class="block-title">Mission Insights</div>
+                <div id="insights" class="insight-list">
+                    <div class="insight">No telemetry yet. The first detected device will populate this analysis panel.
+                    </div>
+                </div>
+            </div>
+
+            <div class="feed-block">
+                <div class="block-title">Activity Log</div>
+                <div id="activity-feed" class="feed-list">
+                    <div class="feed-item"><strong>System boot</strong><span>The dashboard is ready and waiting for
+                            device telemetry.</span><small>Just now</small></div>
+                </div>
+            </div>
+        </aside>
+
+        <section class="bottom-dock">
+            <span class="eyebrow">Device Roster</span>
+            <div id="device-roster" class="device-roster">
+                <div class="empty-state">No devices on the radar yet. Once the scan returns, each target will appear
+                    here.</div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        const refs = {
+            canvasWrap: document.getElementById("canvas-wrap"),
+            labels: document.getElementById("labels"),
+            statusText: document.getElementById("status-text"),
+            transportBadge: document.getElementById("transport-badge"),
+            selectionBadge: document.getElementById("selection-badge"),
+            lastScanBadge: document.getElementById("last-scan-badge"),
+            statTotal: document.getElementById("stat-total"),
+            statUnknown: document.getElementById("stat-unknown"),
+            statKnown: document.getElementById("stat-known"),
+            statSelected: document.getElementById("stat-selected"),
+            accessList: document.getElementById("access-list"),
+            detailName: document.getElementById("detail-name"),
+            detailSubline: document.getElementById("detail-subline"),
+            detailGrid: document.getElementById("detail-grid"),
+            deviceEditor: document.getElementById("device-editor"),
+            nicknameInput: document.getElementById("nickname-input"),
+            detailsInput: document.getElementById("details-input"),
+            saveStatus: document.getElementById("save-status"),
+            insights: document.getElementById("insights"),
+            activityFeed: document.getElementById("activity-feed"),
+            deviceRoster: document.getElementById("device-roster"),
+            resetView: document.getElementById("reset-view"),
+            toggleOrbit: document.getElementById("toggle-orbit"),
+            toggleMotion: document.getElementById("toggle-motion"),
+            nudgeLeft: document.getElementById("nudge-left"),
+            nudgeRight: document.getElementById("nudge-right"),
+            nudgeUp: document.getElementById("nudge-up"),
+            nudgeDown: document.getElementById("nudge-down"),
+            zoomIn: document.getElementById("zoom-in"),
+            zoomOut: document.getElementById("zoom-out")
+        };
+
+        const state = {
+            connectionMode: "Booting",
+            selectedMac: null,
+            devicesByMac: new Map(),
+            previousDevicesByMac: new Map(),
+            events: [],
+            autoOrbit: true,
+            motionEnabled: true,
+            lastScanAt: null,
+            hasReceivedData: false,
+            serverInfo: null,
+            activeMeta: null,
+            editorDraftDirty: false,
+            editorDraftMac: null
+        };
+
+        function getCanvasSize() {
+            const width = refs.canvasWrap.clientWidth || window.innerWidth;
+            const height = refs.canvasWrap.clientHeight || window.innerHeight;
+            return { width, height };
+        }
+
+        function isCompactTouchViewport() {
+            return window.matchMedia("(max-width: 920px)").matches;
+        }
+
+        const initialCanvasSize = getCanvasSize();
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(72, initialCanvasSize.width / initialCanvasSize.height, 0.1, 1000);
+        camera.position.z = 15;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(initialCanvasSize.width, initialCanvasSize.height, false);
+        refs.canvasWrap.appendChild(renderer.domElement);
+
+        const pointLight = new THREE.PointLight(0xcde8ff, 1.5, 120);
+        pointLight.position.set(0, 0, 12);
+        scene.add(pointLight);
+
+        const ambientLight = new THREE.AmbientLight(0x88a7c8, 0.9);
+        scene.add(ambientLight);
+
+        const starsGeometry = new THREE.BufferGeometry();
+        const starVertices = [];
+        for (let i = 0; i < 1100; i += 1) {
+            starVertices.push((Math.random() - 0.5) * 220, (Math.random() - 0.5) * 150, -Math.random() * 150);
+        }
+        starsGeometry.setAttribute("position", new THREE.Float32BufferAttribute(starVertices, 3));
+        const stars = new THREE.Points(
+            starsGeometry,
+            new THREE.PointsMaterial({ color: 0xb6d7ff, size: 0.18, transparent: true, opacity: 0.74 })
+        );
+        scene.add(stars);
+
+        const SOLAR_STYLES = [
+            { key: "mercury", label: "Mercury", radius: 0.42, kind: "rocky", base: "#9a948d" },
+            { key: "venus", label: "Venus", radius: 0.55, kind: "cloudy", base: "#d7b47e" },
+            { key: "earth", label: "Earth", radius: 0.58, kind: "earth", base: "#3e7dd1" },
+            { key: "mars", label: "Mars", radius: 0.48, kind: "mars", base: "#b85a3b" },
+            { key: "jupiter", label: "Jupiter", radius: 0.88, kind: "gas", base: "#d4b183" },
+            { key: "saturn", label: "Saturn", radius: 0.78, kind: "saturn", base: "#d8c28c", ringColor: "#d9c89c" },
+            { key: "uranus", label: "Uranus", radius: 0.68, kind: "ice", base: "#9fe3e2", ringColor: "#8fcbda" },
+            { key: "neptune", label: "Neptune", radius: 0.66, kind: "deep", base: "#4978d7" }
+        ];
+
+        const records = new Map();
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        let socket = null;
+        let reconnectTimer = null;
+        let pollingTimer = null;
+        let websocketFailures = 0;
+
+        let isDragging = false;
+        let activePointerId = null;
+        let activePointerType = null;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+        let lastPointerX = 0;
+        let lastPointerY = 0;
+        let pinchStartDistance = 0;
+        let pinchStartCameraZ = 15;
+        let targetSceneRotationX = 0;
+        let targetSceneRotationY = 0;
+        let targetCameraZ = 15;
+        const activePointers = new Map();
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        function getActiveTouchDistance() {
+            const points = Array.from(activePointers.values());
+            if (points.length < 2) return 0;
+            return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        }
+
+        function activateRemainingTouchPointer() {
+            const remaining = Array.from(activePointers.entries())[0];
+            if (!remaining) {
+                isDragging = false;
+                activePointerId = null;
+                activePointerType = null;
+                return;
+            }
+            const [pointerId, point] = remaining;
+            activePointerId = pointerId;
+            activePointerType = "touch";
+            isDragging = true;
+            pointerDownX = point.x;
+            pointerDownY = point.y;
+            lastPointerX = point.x;
+            lastPointerY = point.y;
+        }
+
+        function nudgeScene(deltaX, deltaY) {
+            targetSceneRotationY += deltaX;
+            targetSceneRotationX = clamp(targetSceneRotationX + deltaY, -0.9, 0.9);
+        }
+
+        function nudgeZoom(deltaZ) {
+            targetCameraZ = clamp(targetCameraZ + deltaZ, 8, 30);
+        }
+
+        function hashString(value) {
+            let hash = 0;
+            for (let i = 0; i < value.length; i += 1) {
+                hash = ((hash << 5) - hash) + value.charCodeAt(i);
+                hash |= 0;
+            }
+            return Math.abs(hash);
+        }
+
+        function mulberry32(seed) {
+            let stateValue = seed >>> 0;
+            return () => {
+                stateValue += 0x6D2B79F5;
+                let t = Math.imul(stateValue ^ (stateValue >>> 15), stateValue | 1);
+                t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function formatClock(date) {
+            return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        }
+
+        function getSelectedAgentId() {
+            return new URLSearchParams(window.location.search).get("agent") || "";
+        }
+
+        function buildApiUrl(path) {
+            const url = new URL(path, window.location.origin);
+            const agentId = getSelectedAgentId();
+            if (agentId) url.searchParams.set("agent", agentId);
+            return url.toString();
+        }
+
+        function normalizeDevicePayload(payload) {
+            if (Array.isArray(payload)) {
+                return { devices: payload, meta: null };
+            }
+            return {
+                devices: Array.isArray(payload && payload.devices) ? payload.devices : [],
+                meta: payload && payload.meta ? payload.meta : null
+            };
+        }
+
+        function formatBytes(value) {
+            const units = ["B", "KB", "MB", "GB", "TB"];
+            let amount = Number(value || 0);
+            let unitIndex = 0;
+            while (amount >= 1024 && unitIndex < units.length - 1) {
+                amount /= 1024;
+                unitIndex += 1;
+            }
+            return `${amount.toFixed(amount >= 100 || unitIndex === 0 ? 0 : amount >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+        }
+
+        function classifyDevice(device) {
+            const reference = `${device.name} ${device.system_name || ""} ${device.details || ""}`.toLowerCase();
+            if (device.is_unknown) return "Unidentified";
+            if (reference.includes("laptop") || reference.includes("desktop") || reference.includes("pc")) return "Workstation";
+            if (reference.includes("mobile") || reference.includes("phone") || reference.includes("redmi") || reference.includes("iphone")) return "Mobile";
+            if (reference.includes("router") || reference.includes("gateway") || reference.includes("راوتر")) return "Network Core";
+            if (reference.includes("tv")) return "Media Device";
+            return "Trusted Node";
+        }
+
+        function setStatus(message, tone = "default") {
+            refs.statusText.textContent = message;
+            refs.statusText.style.color = tone === "alert"
+                ? "var(--alert)"
+                : tone === "warn" ? "var(--warn)" : "var(--muted)";
+        }
+
+        function setSaveStatus(message, tone = "default") {
+            refs.saveStatus.textContent = message;
+            refs.saveStatus.style.color = tone === "alert"
+                ? "var(--alert)"
+                : tone === "warn" ? "var(--warn)" : "var(--muted)";
+        }
+
+        function renderAccessInfo() {
+            const info = state.serverInfo;
+            if (!info) {
+                refs.accessList.innerHTML = `<div class="access-item">لم يتم الاتصال بالسيرفر.<small>تأكد من تشغيل ملف Python أولاً.</small></div>`;
+                return;
+            }
+
+            if (info.data_source === "agent" && info.active_agent_id) {
+                refs.accessList.innerHTML = `
+                    <div class="access-item">
+                        Viewing: ${info.active_agent_label || info.active_agent_id}
+                        <small>${info.active_network_name || "شبكة بعيدة"}${info.active_agent_last_seen ? ` - آخر ظهور ${info.active_agent_last_seen}` : ""}</small>
+                    </div>
+                `;
+                return;
+            }
+
+            if (!info.access_urls || !info.access_urls.length) {
+                refs.accessList.innerHTML = `<div class="access-item">لم يتم العثور على رابط محلي.<small>تأكد من اتصالك بالواي فاي.</small></div>`;
+                return;
+            }
+
+            refs.accessList.innerHTML = info.access_urls.map((url) => `
+                <div class="access-item">
+                    ${url}
+                    <small>افتح هذا الرابط من الهاتف على نفس الشبكة.</small>
+                </div>
+            `).join("");
+        }
+
+        function pushEvent(title, text) {
+            state.events.unshift({
+                id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                title,
+                text,
+                time: new Date()
+            });
+            state.events = state.events.slice(0, 12);
+        }
+
+        function setTransport(mode, tone = "default") {
+            state.connectionMode = mode;
+            refs.transportBadge.textContent = mode;
+            refs.transportBadge.className = `badge${tone === "alert" ? " alert" : tone === "warn" ? " warn" : ""}`;
+        }
+
+        function getPlanetSpec(device, index) {
+            const hash = hashString(`${device.mac}-${device.name}-${index}`);
+            return SOLAR_STYLES[hash % SOLAR_STYLES.length];
+        }
+
+        function drawPlanetTexture(spec, seed) {
+            const rand = mulberry32(seed);
+            const canvas = document.createElement("canvas");
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = spec.base;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (spec.kind === "rocky" || spec.kind === "mars") {
+                for (let i = 0; i < 150; i += 1) {
+                    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.1)";
+                    ctx.beginPath();
+                    ctx.arc(rand() * canvas.width, rand() * canvas.height, rand() * 18 + 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            if (spec.kind === "cloudy" || spec.kind === "earth") {
+                for (let i = 0; i < 24; i += 1) {
+                    ctx.fillStyle = spec.kind === "earth"
+                        ? `rgba(${50 + Math.floor(rand() * 40)}, ${130 + Math.floor(rand() * 80)}, ${75 + Math.floor(rand() * 55)}, 0.88)`
+                        : `rgba(255, 238, 204, ${0.14 + rand() * 0.18})`;
+                    for (let p = 0; p < 6; p += 1) {
+                        ctx.beginPath();
+                        ctx.arc(rand() * canvas.width, rand() * canvas.height, 18 + rand() * 28, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            if (spec.kind === "gas" || spec.kind === "saturn" || spec.kind === "ice" || spec.kind === "deep") {
+                for (let y = 0; y < canvas.height; y += 12) {
+                    const alpha = 0.15 + rand() * 0.12;
+                    ctx.fillStyle = spec.kind === "deep"
+                        ? `rgba(255,255,255,${alpha * 0.45})`
+                        : `rgba(255,255,255,${alpha})`;
+                    ctx.fillRect(0, y, canvas.width, 6 + rand() * 8);
+                    ctx.fillStyle = `rgba(0,0,0,${alpha * 0.5})`;
+                    ctx.fillRect(0, y + 5, canvas.width, 3 + rand() * 6);
+                }
+            }
+
+            if (spec.kind === "gas") {
+                ctx.fillStyle = "rgba(180, 91, 61, 0.42)";
+                ctx.beginPath();
+                ctx.ellipse(canvas.width * 0.72, canvas.height * 0.62, 40, 22, -0.16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            return texture;
+        }
+
+        function getStablePosition(seed) {
+            const rand = mulberry32(seed);
+            const radius = 4.8 + rand() * 5.8;
+            const angle = rand() * Math.PI * 2;
+            const height = (rand() - 0.5) * 6.5;
+            return new THREE.Vector3(Math.cos(angle) * radius, height, Math.sin(angle) * 2.6);
+        }
+
+        function createRing(spec) {
+            if (!spec.ringColor) return null;
+            const ringGeometry = new THREE.RingGeometry(spec.radius * 1.28, spec.radius * 1.95, 64);
+            const ringMaterial = new THREE.MeshBasicMaterial({
+                color: spec.ringColor,
+                transparent: true,
+                opacity: 0.44,
+                side: THREE.DoubleSide
+            });
+            const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+            ring.rotation.x = Math.PI / 2.35;
+            ring.rotation.y = spec.key === "uranus" ? Math.PI / 3 : Math.PI / 7;
+            return ring;
+        }
+
+        function createLabel(device, spec) {
+            const label = document.createElement("div");
+            label.className = "planet-label";
+            label.innerHTML = `<div class="title"></div><div class="meta"></div>`;
+            refs.labels.appendChild(label);
+            return label;
+        }
+
+        function updateLabelContent(label, device, spec, selected) {
+            label.classList.toggle("is-alert", device.is_unknown);
+            label.classList.toggle("is-selected", selected);
+            label.querySelector(".title").textContent = `${device.name} - ${spec.label}`;
+            label.querySelector(".meta").textContent = `IP: ${device.ip}\n${device.details || classifyDevice(device)}\nMAC: ${device.mac}`;
+        }
+
+        function createPlanet(device, index) {
+            const spec = getPlanetSpec(device, index);
+            const seed = hashString(device.mac);
+            const group = new THREE.Group();
+            let cloudMesh = null;
+            const sphereGeometry = new THREE.SphereGeometry(spec.radius, 48, 48);
+            const sphereMaterial = new THREE.MeshPhongMaterial({
+                map: drawPlanetTexture(spec, seed),
+                emissive: new THREE.Color(device.is_unknown ? "#862d22" : "#15365b"),
+                emissiveIntensity: device.is_unknown ? 0.33 : 0.16,
+                shininess: 18
+            });
+            const sphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+            sphere.userData.mac = device.mac;
+            group.add(sphere);
+
+            const halo = new THREE.Mesh(
+                new THREE.SphereGeometry(spec.radius * 1.14, 32, 32),
+                new THREE.MeshBasicMaterial({
+                    color: device.is_unknown ? 0xff816d : 0x6ff0d2,
+                    transparent: true,
+                    opacity: 0.0
+                })
+            );
+            group.add(halo);
+
+            const ring = createRing(spec);
+            if (ring) group.add(ring);
+
+            if (spec.key === "earth") {
+                cloudMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(spec.radius * 1.03, 32, 32),
+                    new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 })
+                );
+                group.add(cloudMesh);
+            }
+
+            const glow = new THREE.PointLight(device.is_unknown ? 0xff816d : 0x8fd7ff, 0.58, 7);
+            glow.position.set(spec.radius * 1.7, spec.radius * 0.85, spec.radius * 1.5);
+            group.add(glow);
+
+            group.position.copy(getStablePosition(seed));
+            group.userData = {
+                baseY: group.position.y,
+                bobSeed: seed,
+                orbitDrift: ((seed % 100) / 100 - 0.5) * 0.0015
+            };
+            scene.add(group);
+
+            const label = createLabel(device, spec);
+            const record = { device, spec, group, sphere, halo, ring, cloudMesh, label };
+            records.set(device.mac, record);
+            return record;
+        }
+
+        function updateSelectionVisuals() {
+            for (const [mac, record] of records.entries()) {
+                const selected = mac === state.selectedMac;
+                record.halo.material.opacity = selected ? 0.18 : 0.0;
+                updateLabelContent(record.label, record.device, record.spec, selected);
+            }
+        }
+
+        function renderActivity() {
+            if (!state.events.length) {
+                refs.activityFeed.innerHTML = `<div class="feed-item"><strong>System boot</strong><span>The dashboard is ready and waiting for device telemetry.</span><small>Just now</small></div>`;
+                return;
+            }
+            refs.activityFeed.innerHTML = state.events.map((event) => `
+                <div class="feed-item">
+                    <strong>${event.title}</strong>
+                    <span>${event.text}</span>
+                    <small>${formatClock(event.time)}</small>
+                </div>
+            `).join("");
+        }
+
+        function renderStats() {
+            const devices = Array.from(state.devicesByMac.values());
+            const unknown = devices.filter((device) => device.is_unknown).length;
+            const known = devices.length - unknown;
+            refs.statTotal.textContent = String(devices.length);
+            refs.statUnknown.textContent = String(unknown);
+            refs.statKnown.textContent = String(known);
+        }
+
+        function renderSelection() {
+            const record = state.selectedMac ? records.get(state.selectedMac) : null;
+            refs.statSelected.textContent = record ? record.device.name : "None";
+
+            if (!record) {
+                refs.selectionBadge.textContent = "No target selected";
+                refs.selectionBadge.className = "badge warn";
+                refs.detailName.textContent = "No planet selected";
+                refs.detailSubline.textContent = "Pick a device from the scene or the roster to inspect its telemetry.";
+                refs.detailGrid.innerHTML = `
+                    <div class="detail-item"><strong>Planet</strong><span>Waiting</span></div>
+                    <div class="detail-item"><strong>Trust Level</strong><span>Unknown</span></div>
+                    <div class="detail-item"><strong>IP Address</strong><span>--</span></div>
+                    <div class="detail-item"><strong>MAC Address</strong><span>--</span></div>
+                `;
+                refs.insights.innerHTML = `<div class="insight">No telemetry yet. The first detected device will populate this analysis panel.</div>`;
+                refs.nicknameInput.value = "";
+                refs.detailsInput.value = "";
+                setSaveStatus("Select a device to rename it.");
+                return;
+            }
+
+            const device = record.device;
+            const trust = device.is_unknown ? "Unidentified" : "Trusted";
+            const zone = device.ip.split(".").slice(0, 3).join(".");
+            refs.selectionBadge.textContent = `Tracking ${device.name}`;
+            refs.selectionBadge.className = `badge${device.is_unknown ? " alert" : ""}`;
+            refs.detailName.textContent = device.name;
+            refs.detailSubline.textContent = `${record.spec.label} profile linked to ${classifyDevice(device)} on subnet ${zone}.x${device.details ? ` - ${device.details}` : ""}`;
+            refs.detailGrid.innerHTML = `
+                <div class="detail-item"><strong>Planet</strong><span>${record.spec.label}</span></div>
+                <div class="detail-item"><strong>Trust Level</strong><span>${trust}</span></div>
+                <div class="detail-item"><strong>IP Address</strong><span>${device.ip}</span></div>
+                <div class="detail-item"><strong>MAC Address</strong><span>${device.mac}</span></div>
+            `;
+            refs.insights.innerHTML = [
+                `${device.is_unknown ? "This target is unknown to the allow-list and should be reviewed." : "This target matches a named device and looks expected on the network."}`,
+                `The planet avatar is ${record.spec.label}, chosen deterministically from the MAC signature so it stays stable across refreshes.`,
+                `This node belongs to the ${classifyDevice(device)} class and currently appears online in the latest scan burst.${device.details ? ` Notes: ${device.details}.` : ""}`
+            ].map((text) => `<div class="insight">${text}</div>`).join("");
+            refs.nicknameInput.value = device.nickname || (device.is_unknown ? "" : device.name);
+            refs.detailsInput.value = device.details === "Needs identification" ? "" : (device.details || "");
+            setSaveStatus(`Editing ${device.mac}`);
+        }
+
+        function renderRoster() {
+            const devices = Array.from(state.devicesByMac.values()).sort((a, b) => {
+                if (a.is_unknown && !b.is_unknown) return -1;
+                if (!a.is_unknown && b.is_unknown) return 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            if (!devices.length) {
+                refs.deviceRoster.innerHTML = `<div class="empty-state">No devices on the radar yet. Once the scan returns, each target will appear here.</div>`;
+                return;
+            }
+
+            refs.deviceRoster.innerHTML = devices.map((device) => {
+                const record = records.get(device.mac);
+                const activeClass = device.mac === state.selectedMac ? " is-active" : "";
+                const alertClass = device.is_unknown ? " is-alert" : "";
+                return `
+                    <article class="roster-card${activeClass}${alertClass}" data-mac="${device.mac}">
+                        <div class="roster-top">
+                            <div>
+                                <div class="roster-title">${device.name}</div>
+                                <div class="roster-meta">${record ? record.spec.label : "Planet loading"}</div>
+                            </div>
+                            <span class="badge${device.is_unknown ? " alert" : ""}">${classifyDevice(device)}</span>
+                        </div>
+                        <div class="roster-meta">IP: ${device.ip}\n${device.details || classifyDevice(device)}\nMAC: ${device.mac}</div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function updateLabelContent(label, device, spec, selected) {
+            label.classList.toggle("is-alert", device.is_unknown);
+            label.classList.toggle("is-selected", selected);
+            label.querySelector(".title").textContent = `${device.name} - ${spec.label}`;
+            label.querySelector(".meta").textContent =
+                `IP: ${device.ip}\nToday: ${formatBytes(device.observed_total_bytes_today)}\n${device.details || classifyDevice(device)}\nMAC: ${device.mac}`;
+        }
+
+        function selectDevice(mac) {
+            if (!records.has(mac)) return;
+            state.selectedMac = mac;
+            state.editorDraftDirty = false;
+            state.editorDraftMac = mac;
+            renderSelection();
+            renderRoster();
+            updateSelectionVisuals();
+        }
+
+        function updateLabelPosition(record) {
+            const worldPosition = new THREE.Vector3();
+            worldPosition.setFromMatrixPosition(record.group.matrixWorld);
+            const projected = worldPosition.project(camera);
+            const visible = projected.z > -1 && projected.z < 1;
+            const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+            record.label.style.opacity = visible ? "1" : "0";
+            record.label.style.transform = `translate(${x + 88}px, ${y - 26}px)`;
+        }
+
+        function disposeRecord(record) {
+            scene.remove(record.group);
+            record.sphere.geometry.dispose();
+            record.sphere.material.map.dispose();
+            record.sphere.material.dispose();
+            record.halo.geometry.dispose();
+            record.halo.material.dispose();
+            if (record.ring) {
+                record.ring.geometry.dispose();
+                record.ring.material.dispose();
+            }
+            if (record.cloudMesh) {
+                record.cloudMesh.geometry.dispose();
+                record.cloudMesh.material.dispose();
+            }
+            record.label.remove();
+        }
+
+        function reconcileDevices(devices) {
+            const nextMap = new Map(devices.map((device) => [device.mac, device]));
+            for (const [mac, previous] of state.previousDevicesByMac.entries()) {
+                if (!nextMap.has(mac)) {
+                    pushEvent("Signal faded", `${previous.name} left the current radar sweep.`);
+                }
+            }
+            for (const device of devices) {
+                if (!state.previousDevicesByMac.has(device.mac)) {
+                    pushEvent(
+                        device.is_unknown ? "Unknown target detected" : "Device online",
+                        `${device.name} appeared at ${device.ip}.`
+                    );
+                }
+            }
+            state.previousDevicesByMac = nextMap;
+        }
+
+        function syncPlanets(devices) {
+            const activeMacs = new Set(devices.map((device) => device.mac));
+
+            for (const [mac, record] of records.entries()) {
+                if (activeMacs.has(mac)) continue;
+                disposeRecord(record);
+                records.delete(mac);
+            }
+
+            devices.forEach((device, index) => {
+                const record = records.get(device.mac) || createPlanet(device, index);
+                record.device = device;
+                updateLabelContent(record.label, device, record.spec, device.mac === state.selectedMac);
+                record.group.scale.set(1.16, 1.16, 1.16);
+                setTimeout(() => {
+                    if (records.has(device.mac)) {
+                        record.group.scale.set(1, 1, 1);
+                    }
+                }, 260);
+            });
+
+            state.devicesByMac = new Map(devices.map((device) => [device.mac, device]));
+            reconcileDevices(devices);
+
+            if (!state.selectedMac || !state.devicesByMac.has(state.selectedMac)) {
+                state.selectedMac = devices[0] ? devices[0].mac : null;
+            }
+
+            renderStats();
+            renderSelection();
+            renderRoster();
+            renderActivity();
+            updateSelectionVisuals();
+        }
+
+        function performScanUpdate(devices, modeLabel, meta = null) {
+            state.hasReceivedData = true;
+            state.lastScanAt = new Date();
+            state.activeMeta = meta;
+            refs.lastScanBadge.textContent = `Last scan ${formatClock(state.lastScanAt)}`;
+            refs.lastScanBadge.className = "badge";
+            const sourceLabel = meta && meta.source === "agent"
+                ? `${meta.agent_label || "Remote agent"} on ${meta.network_name || "remote network"}`
+                : modeLabel;
+            setStatus(`تم تحديث ${sourceLabel} بعدد ${devices.length} جهاز في ${formatClock(state.lastScanAt)}.`);
+            syncPlanets(devices);
+        }
+
+        function renderAccessInfo() {
+            const info = state.serverInfo;
+            if (!info || !info.access_urls || !info.access_urls.length) {
+                refs.accessList.innerHTML = `<div class="access-item">لا يوجد رابط محلي.<small>تأكد من اتصال الجهاز بالشبكة.</small></div>`;
+                return;
+            }
+
+            const urls = info.access_urls.map((url) => `
+                <div class="access-item">
+                    ${url}
+                    <small>افتح هذا الرابط من الهاتف وأنت متصل بنفس الشبكة.</small>
+                </div>
+            `).join("");
+
+            const trafficNote = info.traffic_note
+                ? `<div class="access-item">${info.traffic_observer_active ? "Traffic observer is active." : "Traffic observer is limited."}<small>${info.traffic_note}</small></div>`
+                : "";
+
+            refs.accessList.innerHTML = `${urls}${trafficNote}`;
+        }
+
+        function renderSelection() {
+            const record = state.selectedMac ? records.get(state.selectedMac) : null;
+            refs.statSelected.textContent = record ? record.device.name : "None";
+
+            if (!record) {
+                refs.selectionBadge.textContent = "No target selected";
+                refs.selectionBadge.className = "badge warn";
+                refs.detailName.textContent = "No planet selected";
+                refs.detailSubline.textContent = "Pick a device from the scene or the roster to inspect its telemetry.";
+                refs.detailGrid.innerHTML = `
+                    <div class="detail-item"><strong>Planet</strong><span>Waiting</span></div>
+                    <div class="detail-item"><strong>Trust Level</strong><span>Unknown</span></div>
+                    <div class="detail-item"><strong>IP Address</strong><span>--</span></div>
+                    <div class="detail-item"><strong>MAC Address</strong><span>--</span></div>
+                    <div class="detail-item"><strong>Observed Today</strong><span>0 B</span></div>
+                    <div class="detail-item"><strong>Capture Mode</strong><span>Waiting</span></div>
+                `;
+                refs.insights.innerHTML = `<div class="insight">No telemetry yet. The first detected device will populate this analysis panel.</div>`;
+                refs.nicknameInput.value = "";
+                refs.detailsInput.value = "";
+                setSaveStatus("Select a device to rename it.");
+                return;
+            }
+
+            const device = record.device;
+            const trust = device.is_unknown ? "Unidentified" : "Trusted";
+            const zone = device.ip.split(".").slice(0, 3).join(".");
+            const observedToday = formatBytes(device.observed_total_bytes_today);
+            refs.selectionBadge.textContent = `Tracking ${device.name}`;
+            refs.selectionBadge.className = `badge${device.is_unknown ? " alert" : ""}`;
+            refs.detailName.textContent = device.name;
+            refs.detailSubline.textContent = `${record.spec.label} profile linked to ${classifyDevice(device)} on subnet ${zone}.x${device.details ? ` - ${device.details}` : ""}`;
+            refs.detailGrid.innerHTML = `
+                <div class="detail-item"><strong>Planet</strong><span>${record.spec.label}</span></div>
+                <div class="detail-item"><strong>Trust Level</strong><span>${trust}</span></div>
+                <div class="detail-item"><strong>IP Address</strong><span>${device.ip}</span></div>
+                <div class="detail-item"><strong>MAC Address</strong><span>${device.mac}</span></div>
+                <div class="detail-item"><strong>Observed Today</strong><span>${observedToday}</span></div>
+                <div class="detail-item"><strong>Capture Mode</strong><span>${state.serverInfo && state.serverInfo.traffic_observer_active ? "Live observer" : "Limited observer"}</span></div>
+            `;
+            refs.insights.innerHTML = [
+                `${device.is_unknown ? "This target is unknown to the allow-list and should be reviewed." : "This target matches a named device and looks expected on the network."}`,
+                `Observed traffic today for this device is ${observedToday}. This is measured from the current computer's network view, not necessarily the entire router total.`,
+                `This node belongs to the ${classifyDevice(device)} class and currently appears online in the latest scan burst.${device.details ? ` Notes: ${device.details}.` : ""}`
+            ].map((text) => `<div class="insight">${text}</div>`).join("");
+            refs.nicknameInput.value = device.nickname || (device.is_unknown ? "" : device.name);
+            refs.detailsInput.value = device.details === "Needs identification" ? "" : (device.details || "");
+            setSaveStatus(`Editing ${device.mac}`);
+        }
+
+        function renderRoster() {
+            const devices = Array.from(state.devicesByMac.values()).sort((a, b) => {
+                if (a.is_unknown && !b.is_unknown) return -1;
+                if (!a.is_unknown && b.is_unknown) return 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            if (!devices.length) {
+                refs.deviceRoster.innerHTML = `<div class="empty-state">No devices on the radar yet. Once the scan returns, each target will appear here.</div>`;
+                return;
+            }
+
+            refs.deviceRoster.innerHTML = devices.map((device) => {
+                const record = records.get(device.mac);
+                const activeClass = device.mac === state.selectedMac ? " is-active" : "";
+                const alertClass = device.is_unknown ? " is-alert" : "";
+                return `
+                    <article class="roster-card${activeClass}${alertClass}" data-mac="${device.mac}">
+                        <div class="roster-top">
+                            <div>
+                                <div class="roster-title">${device.name}</div>
+                                <div class="roster-meta">${record ? record.spec.label : "Planet loading"}</div>
+                            </div>
+                            <span class="badge${device.is_unknown ? " alert" : ""}">${classifyDevice(device)}</span>
+                        </div>
+                        <div class="roster-meta">IP: ${device.ip}\nToday: ${formatBytes(device.observed_total_bytes_today)}\n${device.details || classifyDevice(device)}\nMAC: ${device.mac}</div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        function classifyDevice(device) {
+            if (device.device_type && device.device_type !== "Unknown Device") return device.device_type;
+            if (device.guessed_label) return device.guessed_label;
+            const reference = `${device.name} ${device.system_name || ""} ${device.details || ""}`.toLowerCase();
+            if (device.is_unknown) return "Unidentified";
+            if (reference.includes("laptop") || reference.includes("desktop") || reference.includes("pc")) return "Workstation";
+            if (reference.includes("mobile") || reference.includes("phone") || reference.includes("redmi") || reference.includes("iphone")) return "Mobile";
+            if (reference.includes("router") || reference.includes("gateway")) return "Network Core";
+            if (reference.includes("tv")) return "Media Device";
+            return "Trusted Node";
+        }
+
+        function updateLabelContent(label, device, spec, selected) {
+            const typeLabel = device.guessed_label || [device.manufacturer, classifyDevice(device)].filter(Boolean).join(" ");
+            label.classList.toggle("is-alert", device.is_unknown);
+            label.classList.toggle("is-selected", selected);
+            label.querySelector(".title").textContent = `${device.name} - ${spec.label}`;
+            label.querySelector(".meta").textContent =
+                `IP: ${device.ip}\n${typeLabel || classifyDevice(device)}\nToday: ${formatBytes(device.observed_total_bytes_today)}\nMAC: ${device.mac}`;
+        }
+
+        function renderSelection() {
+            const record = state.selectedMac ? records.get(state.selectedMac) : null;
+            refs.statSelected.textContent = record ? record.device.name : "None";
+
+            if (!record) {
+                refs.selectionBadge.textContent = "No target selected";
+                refs.selectionBadge.className = "badge warn";
+                refs.detailName.textContent = "No planet selected";
+                refs.detailSubline.textContent = "Pick a device from the scene or the roster to inspect its telemetry.";
+                refs.detailGrid.innerHTML = `
+                    <div class="detail-item"><strong>Planet</strong><span>Waiting</span></div>
+                    <div class="detail-item"><strong>Type</strong><span>Unknown</span></div>
+                    <div class="detail-item"><strong>Manufacturer</strong><span>--</span></div>
+                    <div class="detail-item"><strong>Hostname</strong><span>--</span></div>
+                    <div class="detail-item"><strong>IP Address</strong><span>--</span></div>
+                    <div class="detail-item"><strong>MAC Address</strong><span>--</span></div>
+                    <div class="detail-item"><strong>Observed Today</strong><span>0 B</span></div>
+                    <div class="detail-item"><strong>Capture Mode</strong><span>Waiting</span></div>
+                `;
+                refs.insights.innerHTML = `<div class="insight">No telemetry yet. The first detected device will populate this analysis panel.</div>`;
+                refs.nicknameInput.value = "";
+                refs.detailsInput.value = "";
+                setSaveStatus("Select a device to rename it.");
+                return;
+            }
+
+            const device = record.device;
+            const observedToday = formatBytes(device.observed_total_bytes_today);
+            const typeLabel = device.guessed_label || [device.manufacturer, classifyDevice(device)].filter(Boolean).join(" ");
+            refs.selectionBadge.textContent = `Tracking ${device.name}`;
+            refs.selectionBadge.className = `badge${device.is_unknown ? " alert" : ""}`;
+            refs.detailName.textContent = device.name;
+            refs.detailSubline.textContent = `${record.spec.label} profile on ${device.ip}${device.hostname ? ` - host ${device.hostname}` : ""}${device.details ? ` - ${device.details}` : ""}`;
+            refs.detailGrid.innerHTML = `
+                <div class="detail-item"><strong>Planet</strong><span>${record.spec.label}</span></div>
+                <div class="detail-item"><strong>Type</strong><span>${classifyDevice(device)}</span></div>
+                <div class="detail-item"><strong>Manufacturer</strong><span>${device.manufacturer || "Unknown"}</span></div>
+                <div class="detail-item"><strong>Hostname</strong><span>${device.hostname || "Unknown"}</span></div>
+                <div class="detail-item"><strong>IP Address</strong><span>${device.ip}</span></div>
+                <div class="detail-item"><strong>MAC Address</strong><span>${device.mac}</span></div>
+                <div class="detail-item"><strong>Observed Today</strong><span>${observedToday}</span></div>
+                <div class="detail-item"><strong>Capture Mode</strong><span>${state.serverInfo && state.serverInfo.traffic_observer_active ? "Live observer" : "Limited observer"}</span></div>
+            `;
+            refs.insights.innerHTML = [
+                `${device.is_unknown ? "This target is still untrusted until you confirm it, even if the system guessed a type." : "This target has an assigned identity and also has a detected type/manufacturer."}`,
+                `${typeLabel || classifyDevice(device)} is the current best-effort identification based on hostname, MAC vendor, and local network clues.`,
+                `${device.detection_note || "No extra detection note is available."} Observed traffic today: ${observedToday}.${device.details ? ` Notes: ${device.details}.` : ""}`
+            ].map((text) => `<div class="insight">${text}</div>`).join("");
+            const preserveDraft = state.editorDraftDirty && state.editorDraftMac === device.mac;
+            if (!preserveDraft) {
+                refs.nicknameInput.value = device.nickname || (device.is_unknown ? "" : device.name);
+                refs.detailsInput.value = device.details === "Needs identification" ? "" : (device.details || "");
+                state.editorDraftMac = device.mac;
+            }
+            setSaveStatus(preserveDraft ? `Unsaved changes for ${device.mac}` : `Editing ${device.mac}`, preserveDraft ? "warn" : "default");
+        }
+
+        function renderRoster() {
+            const devices = Array.from(state.devicesByMac.values()).sort((a, b) => {
+                if (a.is_unknown && !b.is_unknown) return -1;
+                if (!a.is_unknown && b.is_unknown) return 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            if (!devices.length) {
+                refs.deviceRoster.innerHTML = `<div class="empty-state">No devices on the radar yet. Once the scan returns, each target will appear here.</div>`;
+                return;
+            }
+
+            refs.deviceRoster.innerHTML = devices.map((device) => {
+                const record = records.get(device.mac);
+                const activeClass = device.mac === state.selectedMac ? " is-active" : "";
+                const alertClass = device.is_unknown ? " is-alert" : "";
+                const typeLabel = device.guessed_label || [device.manufacturer, classifyDevice(device)].filter(Boolean).join(" ");
+                return `
+                    <article class="roster-card${activeClass}${alertClass}" data-mac="${device.mac}">
+                        <div class="roster-top">
+                            <div>
+                                <div class="roster-title">${device.name}</div>
+                                <div class="roster-meta">${record ? record.spec.label : "Planet loading"}</div>
+                            </div>
+                            <span class="badge${device.is_unknown ? " alert" : ""}">${classifyDevice(device)}</span>
+                        </div>
+                        <div class="roster-meta">IP: ${device.ip}\n${typeLabel || "Unknown device"}\n${device.hostname || device.details || "No hostname yet"}\nToday: ${formatBytes(device.observed_total_bytes_today)}</div>
+                    </article>
+                `;
+            }).join("");
+        }
+
+        async function fetchServerInfo() {
+            try {
+                const response = await fetch(buildApiUrl("/server-info"), { cache: "no-store" });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                state.serverInfo = await response.json();
+                if (state.serverInfo && state.serverInfo.data_source === "agent" && state.serverInfo.active_agent_label) {
+                    setTransport("Hosted Agent");
+                }
+                renderAccessInfo();
+            } catch (error) {
+                console.error("Server info failed:", error);
+                refs.accessList.innerHTML = `<div class="access-item">تعذر الوصول لمعلومات السيرفر.<small>تأكد من تشغيل البرنامج (Backend).</small></div>`;
+            }
+        }
+
+        async function saveSelectedProfile(event) {
+            event.preventDefault();
+            const mac = state.selectedMac;
+            if (!mac || !state.devicesByMac.has(mac)) {
+                setSaveStatus("Select a device first.", "warn");
+                return;
+            }
+
+            const nickname = refs.nicknameInput.value.trim();
+            const details = refs.detailsInput.value.trim();
+            setSaveStatus("Saving device name...");
+
+            try {
+                const response = await fetch(`/devices/${mac}/profile`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ nickname, details })
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const saved = await response.json();
+                const current = state.devicesByMac.get(mac);
+                if (current) {
+                    const updated = { ...current, ...saved };
+                    state.devicesByMac.set(mac, updated);
+                    state.previousDevicesByMac.set(mac, updated);
+                    const record = records.get(mac);
+                    if (record) {
+                        record.device = updated;
+                        updateLabelContent(record.label, updated, record.spec, mac === state.selectedMac);
+                    }
+                    renderStats();
+                    renderSelection();
+                    renderRoster();
+                    updateSelectionVisuals();
+                }
+                state.editorDraftDirty = false;
+                state.editorDraftMac = mac;
+                pushEvent("Device renamed", `${saved.name} was updated and saved for ${mac}.`);
+                renderActivity();
+                setSaveStatus("Saved successfully.");
+            } catch (error) {
+                console.error("Save failed:", error);
+                setSaveStatus("Could not save this device name.", "alert");
+            }
+        }
+
+        async function fetchDevices() {
+            try {
+                const response = await fetch(buildApiUrl("/devices"), { cache: "no-store" });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const payload = normalizeDevicePayload(await response.json());
+                const isHosted = payload.meta && payload.meta.source === "agent";
+                setTransport(isHosted ? "وكيل مستضاف" : "تحديث دوري", "warn");
+                performScanUpdate(payload.devices, isHosted ? "Hosted agent" : "Polling mode", payload.meta);
+            } catch (error) {
+                console.error("Polling failed:", error);
+                setTransport("خطأ اتصال", "alert");
+                setStatus("فشل الاتصال بالرادار. تأكد من تشغيل السيرفر المحلي (Python).", "alert");
+            } finally {
+                pollingTimer = setTimeout(fetchDevices, 5000);
+            }
+        }
+
+        function startPolling() {
+            if (pollingTimer) return;
+            if (socket) {
+                socket.onopen = null;
+                socket.onmessage = null;
+                socket.onerror = null;
+                socket.onclose = null;
+                socket.close();
+                socket = null;
+            }
+            clearTimeout(reconnectTimer);
+            setTransport("تحديث دوري", "warn");
+            setStatus("تعذر الاتصال المباشر (WebSocket). جاري المحاولة عبر التحديث الدوري.", "warn");
+            fetchDevices();
+        }
+
+        function getWebSocketUrl() {
+            if (!window.location.host) return null;
+            const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+            const url = new URL(`${protocol}://${window.location.host}/ws`);
+            const agentId = getSelectedAgentId();
+            if (agentId) url.searchParams.set("agent", agentId);
+            return url.toString();
+        }
+
+        function connect() {
+            const url = getWebSocketUrl();
+            if (!url) {
+                setStatus("الرجاء فتح الصفحة عبر سيرفر FastAPI وليس كملف محلي.", "warn");
+                setTransport("غير متصل", "alert");
+                return;
+            }
+
+            clearTimeout(reconnectTimer);
+            clearTimeout(pollingTimer);
+            pollingTimer = null;
+            setTransport("جاري الاتصال", "warn");
+            setStatus("محاولة الاتصال المباشر بالماسح الضوئي للشبكة...", "warn");
+            socket = new WebSocket(url);
+
+            socket.onopen = () => {
+                websocketFailures = 0;
+                setTransport("اتصال مباشر");
+                setStatus("تم الاتصال بنجاح. الخريطة تستقبل بيانات الشبكة الحية الآن.");
+            };
+
+            socket.onmessage = (event) => {
+                try {
+                    const payload = normalizeDevicePayload(JSON.parse(event.data));
+                    const isHosted = payload.meta && payload.meta.source === "agent";
+                    performScanUpdate(payload.devices, isHosted ? "Hosted agent" : "Live telemetry", payload.meta);
+                } catch (error) {
+                    console.error("Invalid payload:", error);
+                    setStatus("بيانات غير صحيحة من السيرفر.", "alert");
+                }
+            };
+
+            socket.onerror = () => {
+                websocketFailures += 1;
+                setStatus("حدث خطأ في الاتصال المباشر. جاري إعادة المحاولة.", "alert");
+            };
+
+            socket.onclose = () => {
+                websocketFailures += 1;
+                if (!state.hasReceivedData && websocketFailures >= 2) {
+                    startPolling();
+                    return;
+                }
+                setTransport("إعادة اتصال", "warn");
+                setStatus("انقطع الاتصال المباشر. جاري محاولة الربط بالماسح...", "warn");
+                reconnectTimer = setTimeout(connect, 2000);
+            };
+        }
+
+        function resetView() {
+            targetSceneRotationX = 0;
+            targetSceneRotationY = 0;
+            targetCameraZ = 15;
+        }
+
+        function toggleButtonState(button, enabled, onLabel, offLabel) {
+            button.classList.toggle("is-on", enabled);
+            button.textContent = enabled ? onLabel : offLabel;
+        }
+
+        function performPick(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(Array.from(records.values()).map((record) => record.sphere), false);
+            if (hits.length) selectDevice(hits[0].object.userData.mac);
+        }
+
+        function handlePointerDown(event) {
+            activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (event.pointerType === "touch" && isCompactTouchViewport()) {
+                activePointerId = event.pointerId;
+                activePointerType = "touch";
+                pointerDownX = event.clientX;
+                pointerDownY = event.clientY;
+                lastPointerX = event.clientX;
+                lastPointerY = event.clientY;
+                isDragging = false;
+                return;
+            }
+            if (event.pointerType === "touch" && activePointers.size === 2) {
+                pinchStartDistance = getActiveTouchDistance();
+                pinchStartCameraZ = targetCameraZ;
+                isDragging = false;
+                activePointerId = null;
+                activePointerType = "touch";
+            }
+            if (event.pointerType === "touch" && activePointers.size > 1) {
+                if (renderer.domElement.setPointerCapture) renderer.domElement.setPointerCapture(event.pointerId);
+                return;
+            }
+            isDragging = true;
+            activePointerId = event.pointerId;
+            activePointerType = event.pointerType;
+            pointerDownX = event.clientX;
+            pointerDownY = event.clientY;
+            lastPointerX = event.clientX;
+            lastPointerY = event.clientY;
+            if (renderer.domElement.setPointerCapture) renderer.domElement.setPointerCapture(event.pointerId);
+        }
+
+        function handlePointerMove(event) {
+            if (activePointers.has(event.pointerId)) {
+                activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            }
+            if (event.pointerType === "touch" && isCompactTouchViewport()) return;
+            if (activePointerType === "touch" && activePointers.size === 2) {
+                const distance = getActiveTouchDistance();
+                if (pinchStartDistance > 0 && distance > 0) {
+                    targetCameraZ = clamp(pinchStartCameraZ - (distance - pinchStartDistance) * 0.02, 8, 30);
+                }
+                return;
+            }
+            if (!isDragging || event.pointerId !== activePointerId) return;
+            const deltaX = event.clientX - lastPointerX;
+            const deltaY = event.clientY - lastPointerY;
+            lastPointerX = event.clientX;
+            lastPointerY = event.clientY;
+            targetSceneRotationY += deltaX * 0.008;
+            targetSceneRotationX = clamp(targetSceneRotationX + deltaY * 0.006, -0.9, 0.9);
+        }
+
+        function handlePointerUp(event) {
+            const point = activePointers.get(event.pointerId) || { x: event.clientX, y: event.clientY };
+            activePointers.delete(event.pointerId);
+
+            if (event.pointerId === activePointerId) {
+                const moved = Math.hypot(point.x - pointerDownX, point.y - pointerDownY);
+                if (moved < 8) performPick(event);
+            }
+
+            if (renderer.domElement.releasePointerCapture) {
+                try {
+                    renderer.domElement.releasePointerCapture(event.pointerId);
+                } catch (error) {
+                    // Some browsers release the pointer automatically.
+                }
+            }
+
+            if (activePointerType === "touch") {
+                if (activePointers.size >= 2) {
+                    pinchStartDistance = getActiveTouchDistance();
+                    pinchStartCameraZ = targetCameraZ;
+                    return;
+                }
+                if (activePointers.size === 1) {
+                    activateRemainingTouchPointer();
+                    return;
+                }
+            }
+
+            isDragging = false;
+            activePointerId = null;
+            activePointerType = null;
+            pinchStartDistance = 0;
+        }
+
+        function handleWheel(event) {
+            event.preventDefault();
+            targetCameraZ = clamp(targetCameraZ + event.deltaY * 0.01, 8, 30);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = performance.now() * 0.001;
+            for (const record of records.values()) {
+                if (state.motionEnabled) {
+                    record.sphere.rotation.y += 0.009;
+                    record.sphere.rotation.x += 0.0035;
+                    if (record.cloudMesh) record.cloudMesh.rotation.y += 0.004;
+                    record.group.rotation.y += record.group.userData.orbitDrift;
+                    record.group.position.y = record.group.userData.baseY + Math.sin(time + record.group.userData.bobSeed * 0.0001) * 0.2;
+                }
+                updateLabelPosition(record);
+            }
+            if (state.motionEnabled) stars.rotation.y += 0.00018;
+            if (state.autoOrbit) targetSceneRotationY += 0.0011;
+            scene.rotation.x += (targetSceneRotationX - scene.rotation.x) * 0.08;
+            scene.rotation.y += (targetSceneRotationY - scene.rotation.y) * 0.08;
+            camera.position.z += (targetCameraZ - camera.position.z) * 0.12;
+            renderer.render(scene, camera);
+        }
+
+        function handleResize() {
+            const { width, height } = getCanvasSize();
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height, false);
+            renderer.domElement.style.touchAction = isCompactTouchViewport() ? "pan-y" : "none";
+        }
+
+        refs.deviceRoster.addEventListener("click", (event) => {
+            const card = event.target.closest("[data-mac]");
+            if (card) selectDevice(card.dataset.mac);
+        });
+        refs.nicknameInput.addEventListener("input", () => {
+            state.editorDraftDirty = true;
+            state.editorDraftMac = state.selectedMac;
+            setSaveStatus("Unsaved name changes.", "warn");
+        });
+        refs.detailsInput.addEventListener("input", () => {
+            state.editorDraftDirty = true;
+            state.editorDraftMac = state.selectedMac;
+            setSaveStatus("Unsaved description changes.", "warn");
+        });
+        refs.deviceEditor.addEventListener("submit", saveSelectedProfile);
+        refs.resetView.addEventListener("click", resetView);
+        refs.toggleOrbit.addEventListener("click", () => {
+            state.autoOrbit = !state.autoOrbit;
+            toggleButtonState(refs.toggleOrbit, state.autoOrbit, "Auto Orbit", "Orbit Off");
+        });
+        refs.toggleMotion.addEventListener("click", () => {
+            state.motionEnabled = !state.motionEnabled;
+            toggleButtonState(refs.toggleMotion, state.motionEnabled, "Motion On", "Motion Off");
+        });
+        refs.nudgeLeft.addEventListener("click", () => nudgeScene(-0.2, 0));
+        refs.nudgeRight.addEventListener("click", () => nudgeScene(0.2, 0));
+        refs.nudgeUp.addEventListener("click", () => nudgeScene(0, -0.12));
+        refs.nudgeDown.addEventListener("click", () => nudgeScene(0, 0.12));
+        refs.zoomIn.addEventListener("click", () => nudgeZoom(-1.2));
+        refs.zoomOut.addEventListener("click", () => nudgeZoom(1.2));
+
+        renderer.domElement.style.touchAction = isCompactTouchViewport() ? "pan-y" : "none";
+        renderer.domElement.addEventListener("pointerdown", handlePointerDown);
+        renderer.domElement.addEventListener("pointermove", handlePointerMove);
+        renderer.domElement.addEventListener("pointerup", handlePointerUp);
+        renderer.domElement.addEventListener("pointercancel", handlePointerUp);
+        renderer.domElement.addEventListener("wheel", handleWheel, { passive: false });
+        window.addEventListener("resize", handleResize);
+
+        pushEvent("بدء النظام", "لوحة التحكم جاهزة وتنتظر بيانات الشبكة.");
+        setSaveStatus("Select a device to rename it.");
+        renderAccessInfo();
+        renderActivity();
+        fetchServerInfo();
+        connect();
+        animate();
+    </script>
+</body>
+
+</html>

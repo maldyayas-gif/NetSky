@@ -1,0 +1,26 @@
+{
+  "00:00:00:00:00:00": {
+    "nickname": "My Laptop",
+    "details": "Personal laptop"
+  },
+  "11:11:11:11:11:11": {
+    "nickname": "Dad's Mobile",
+    "details": "Family mobile phone"
+  },
+  "d4:8d:26:fd:15:84": {
+    "nickname": "LG Smart TV",
+    "details": "Living room TV"
+  },
+  "52:8c:f5:71:a9:88": {
+    "nickname": "mam",
+    "details": "redmi 9"
+  },
+  "f4:fc:49:3b:fd:90": {
+    "nickname": "الراوتر",
+    "details": "الراوتر المصدر النت"
+  },
+  "18:a6:f7:0c:a9:a5": {
+    "nickname": "شاشة شاومي",
+    "details": "شاومي"
+  }
+}

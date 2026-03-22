@@ -1,0 +1,46 @@
+{
+  "2026-03-23": {
+    "18:a6:f7:0c:a9:a5": {
+      "sent_bytes": 179932904,
+      "received_bytes": 50438639,
+      "last_ip": "192.168.1.6",
+      "updated_at": "2026-03-23T01:32:08"
+    },
+    "40:f4:c9:5d:1d:bc": {
+      "sent_bytes": 139973,
+      "received_bytes": 137640,
+      "last_ip": "192.168.1.4",
+      "updated_at": "2026-03-23T01:32:06"
+    },
+    "d4:8d:26:fd:15:84": {
+      "sent_bytes": 182950,
+      "received_bytes": 141819,
+      "last_ip": "192.168.1.8",
+      "updated_at": "2026-03-23T01:32:06"
+    },
+    "f4:fc:49:3b:fd:90": {
+      "sent_bytes": 200808,
+      "received_bytes": 149359,
+      "last_ip": "192.168.1.1",
+      "updated_at": "2026-03-23T01:32:07"
+    },
+    "52:8c:f5:71:a9:88": {
+      "sent_bytes": 70282,
+      "received_bytes": 362041,
+      "last_ip": "192.168.1.10",
+      "updated_at": "2026-03-23T01:29:49"
+    },
+    "06:df:1b:22:72:7a": {
+      "sent_bytes": 9161,
+      "received_bytes": 1104,
+      "last_ip": "192.168.1.11",
+      "updated_at": "2026-03-23T00:45:14"
+    },
+    "2c:16:bd:b0:92:03": {
+      "sent_bytes": 7560,
+      "received_bytes": 9936,
+      "last_ip": "192.168.1.3",
+      "updated_at": "2026-03-23T01:29:47"
+    }
+  }
+}
